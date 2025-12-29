@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IOE K4 ĐỀ SỐ 08</title>
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+      body { 
+        font-family: 'Nunito', sans-serif; 
+        background-color: #f8fafc;
+        color: #1e293b;
+      }
+      .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+      .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+      .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+      
+      @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+      .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+      
+      @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      .animate-slide-up { animation: slideUp 0.3s ease-out forwards; }
+
+      @keyframes bounceShort { 
+        0%, 100% { transform: translateY(0); } 
+        50% { transform: translateY(-3px); } 
+      }
+      .animate-bounce-short { animation: bounceShort 1s infinite; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- 1. CONSTANTS & UTILS ---
+        const QuestionType = {
+            MULTIPLE_CHOICE: 'MULTIPLE_CHOICE',
+            FILL_IN_BLANK: 'FILL_IN_BLANK',
+            REARRANGE: 'REARRANGE'
+        };
+
+        const GameState = { START: 'START', PLAYING: 'PLAYING', FINISHED: 'FINISHED' };
+
+        const cleanUrl = (url) => {
+            if (!url) return undefined;
+            return url.trim().replace(/\s+/g, '').replace(/res\.ioe\.vnzedu/, 'res.ioe.vn/edu').replace(/res\.ioe\.vii/, 'res.ioe.vn').replace(/res\.ioe\.vm/, 'res.ioe.vn').replace(/Audio\s*mp3/i, 'Audio.mp3').replace(/ImageExam\s*(\d)/, 'ImageExam/$1').replace(/Olympic\s*ExamData/, 'OlympicExamData').replace(/EOlympic\s*ExamData/, 'EOlympic/ExamData').replace(/'/g, '').replace(/Audio-mp3/i, 'Audio.mp3');
+        };
+
+        const QUIZ_DATA = [
+            { id: 1, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["your", "Peter.", "Clean", "room,"], correctAnswer: "Clean your room, Peter.", explanation: "Dọn dẹp phòng của con đi, Peter." },
+            { id: 2, type: QuestionType.FILL_IN_BLANK, questionText: "The man _ _ blue over there is a friend of mine.", correctAnswer: "in", explanation: "Mặc đồ màu gì dùng giới từ 'in'." },
+            { id: 3, type: QuestionType.MULTIPLE_CHOICE, questionText: "I’d like a cup of ... .", imageUrl: "https://images.unsplash.com/photo-1541167760496-162955ed8a9f?w=600", options: ["tea", "beer", "water", "coffee"], correctAnswer: "coffee", explanation: "Một tách cà phê nóng (coffee)." },
+            { id: 4, type: QuestionType.MULTIPLE_CHOICE, questionText: "What did you do yesterday evening? – I ___ chess with my grandfather.", options: ["play", "am playing", "played", "was played"], correctAnswer: "played", explanation: "Yesterday là quá khứ, động từ thêm -ed." },
+            { id: 5, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["you", "like", "some", "water?", "Would"], correctAnswer: "Would you like some water?", explanation: "Cấu trúc mời mọc: Would you like...?" },
+            { id: 6, type: QuestionType.FILL_IN_BLANK, questionText: "It _ _ sunny in Hanoi.", correctAnswer: "is", explanation: "It + is (thời tiết)." },
+            { id: 7, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["time", "it?", "What", "is"], correctAnswer: "What time is it?", explanation: "Mấy giờ rồi?" },
+            { id: 8, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Quang Tri Province", "is", "in", "central", "Vietnam."], correctAnswer: "Quang Tri Province is in central Vietnam.", explanation: "Vị trí địa lý tỉnh Quảng Trị." },
+            { id: 9, type: QuestionType.FILL_IN_BLANK, questionText: "There _ _ _ 40 classrooms in my school.", correctAnswer: "are", explanation: "Số nhiều dùng 'There are'." },
+            { id: 10, type: QuestionType.MULTIPLE_CHOICE, questionText: "When do you have PE? - I have _______ on Tuesdays and Fridays.", options: ["they", "it", "you", "is"], correctAnswer: "it", explanation: "Dùng 'it' thay thế cho môn PE." },
+            { id: 11, type: QuestionType.FILL_IN_BLANK, questionText: "What _ _ _ you do last weekend?", correctAnswer: "did", explanation: "Quá khứ mượn trợ động từ 'did'." },
+            { id: 12, type: QuestionType.MULTIPLE_CHOICE, questionText: "... that your school? – No, it isn’t.", options: ["Are", "Am", "Is", "And"], correctAnswer: "Is", explanation: "Số ít dùng 'Is'." },
+            { id: 13, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the odd one out:", options: ["car", "doll", "cloudy", "pen"], correctAnswer: "cloudy", explanation: "Cloudy (có mây) là tính từ thời tiết." },
+            { id: 14, type: QuestionType.MULTIPLE_CHOICE, questionText: "What is he doing in the kitchen?", audioUrl: cleanUrl("https://res.ioe.vn/edu/EOlympic/ExamData/ImageExam/2016/12/1/636161922772522532_Audio.mp3"), options: ["He is eating lunch.", "He is having a drink.", "He is cooking.", "He is helping her mother."], correctAnswer: "He is having a drink.", explanation: "Nghe audio: âm thanh rót nước." },
+            { id: 15, type: QuestionType.MULTIPLE_CHOICE, questionText: "They are ___ together.", imageUrl: "https://images.unsplash.com/photo-1534353436294-0dbd4bdac845?w=600", options: ["drawing pictures", "listening to music", "making a kite", "making pictures"], correctAnswer: "making a kite", explanation: "Trong ảnh các bạn đang làm diều." },
+            { id: 16, type: QuestionType.FILL_IN_BLANK, questionText: "_ _ _ _ is it? – It is a kite.", correctAnswer: "What", explanation: "Hỏi cái gì dùng 'What'." },
+            { id: 17, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Are", "they", "your", "new", "teachers?"], correctAnswer: "Are they your new teachers?", explanation: "Câu hỏi đảo 'Are' lên đầu." },
+            { id: 18, type: QuestionType.MULTIPLE_CHOICE, questionText: "... are you from? - I’m from America.", options: ["What", "How", "Nice", "Where"], correctAnswer: "Where", explanation: "Hỏi nơi chốn dùng 'Where'." },
+            { id: 19, type: QuestionType.FILL_IN_BLANK, questionText: "Nice _ _ meet you, Alan.", correctAnswer: "to", explanation: "Nice to meet you." },
+            { id: 20, type: QuestionType.MULTIPLE_CHOICE, questionText: "There is a large picture ... the wall.", options: ["at", "from", "on", "to"], correctAnswer: "on", explanation: "Ở trên tường dùng 'on'." },
+            { id: 21, type: QuestionType.MULTIPLE_CHOICE, questionText: "Choose the odd one out:", options: ["write", "sing", "read", "friend"], correctAnswer: "friend", explanation: "Friend là danh từ, các từ kia là động từ." },
+            { id: 22, type: QuestionType.FILL_IN_BLANK, questionText: "Sam can spe_ _ English.", correctAnswer: "ak", explanation: "Speak: Nói." },
+            { id: 23, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["How", "many", "tortoises", "do", "you have?"], correctAnswer: "How many tortoises do you have?", explanation: "Hỏi số lượng con rùa." },
+            { id: 24, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["Tom", "is", "in", "Da Nang", "now."], correctAnswer: "Tom is in Da Nang now.", explanation: "Bây giờ Tom đang ở Đà Nẵng." },
+            { id: 25, type: QuestionType.REARRANGE, questionText: "Sắp xếp câu:", rearrangeParts: ["There are", "five", "candles", "on", "the cake."], correctAnswer: "There are five candles on the cake.", explanation: "Có 5 cây nến trên bánh." },
+            { id: 184, type: QuestionType.MULTIPLE_CHOICE, questionText: "What would you like to drink?", imageUrl: "https://images.unsplash.com/photo-1613478223719-2ab802602423?w=600", options: ["milk", "orange juice", "water", "beer"], correctAnswer: "orange juice", explanation: "Nước cam ép (orange juice)." },
+            { id: 200, type: QuestionType.FILL_IN_BLANK, questionText: "Thank you very much. – You’re w_ _ _ _ me.", correctAnswer: "elcome", explanation: "You're welcome: Không có chi." }
+        ];
+
+        // --- 2. REUSABLE COMPONENTS ---
+        const Button = ({ children, variant = 'primary', size = 'md', className = '', ...props }) => {
+            const baseStyles = "inline-flex items-center justify-center font-bold transition-all duration-200 rounded-2xl focus:outline-none shadow-md transform active:scale-95";
+            const variants = {
+                primary: "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200",
+                secondary: "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-200",
+                danger: "bg-rose-500 hover:bg-rose-600 text-white shadow-rose-200",
+                outline: "bg-white border-2 border-slate-200 text-slate-600 hover:border-indigo-500 hover:text-indigo-600"
+            };
+            const sizes = { sm: "px-3 py-1.5 text-sm", md: "px-6 py-3 text-lg", lg: "px-8 py-4 text-xl" };
+            return <button className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`} {...props}>{children}</button>;
+        };
+
+        const AudioPlayer = ({ src }) => {
+            const audioRef = useRef(null);
+            const [playing, setPlaying] = useState(false);
+            const toggle = () => {
+                if (audioRef.current.paused) { audioRef.current.play(); setPlaying(true); }
+                else { audioRef.current.pause(); setPlaying(false); }
+            };
+            return (
+                <div className="flex items-center gap-3 bg-indigo-50 p-3 rounded-2xl border border-indigo-100">
+                    <button onClick={toggle} className="w-12 h-12 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-lg active:scale-90 text-xl">{playing ? '❚❚' : '▶'}</button>
+                    <span className="font-black text-indigo-700 uppercase text-sm">Nghe Audio</span>
+                    <audio ref={audioRef} src={src} onEnded={() => setPlaying(false)} />
+                </div>
+            );
+        };
+
+        const QuestionCard = ({ question, onAnswer, isAnswered, userAnswer }) => {
+            const [inputVal, setInputVal] = useState('');
+            const [selectedParts, setSelectedParts] = useState([]);
+            const [showHint, setShowHint] = useState(false);
+
+            useEffect(() => { 
+                setInputVal(''); 
+                setSelectedParts([]); 
+                setShowHint(false);
+            }, [question.id]);
+
+            const norm = (s) => s ? s.replace(/[.,!?;:'"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase() : "";
+            const isCorrect = userAnswer && norm(userAnswer) === norm(question.correctAnswer);
+
+            const handleMCSelect = (opt) => !isAnswered && onAnswer(opt);
+            const handleInputSubmit = (e) => { e.preventDefault(); if (!isAnswered && inputVal.trim()) onAnswer(inputVal.trim()); };
+            const handlePartClick = (part) => { if (!isAnswered) setSelectedParts(p => p.includes(part) ? p.filter(x => x !== part) : [...p, part]); };
+            const handleRearrangeSubmit = () => !isAnswered && selectedParts.length > 0 && onAnswer(selectedParts.join(' '));
+
+            return (
+                <div className="w-full max-w-4xl mx-auto animate-fade-in px-2">
+                    <div className="bg-white rounded-[2.5rem] shadow-xl overflow-hidden border border-slate-100 p-6 sm:p-10">
+                        <div className="flex justify-between items-center mb-6">
+                             <div className="flex gap-2">
+                                <span className="px-4 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-xs font-black uppercase tracking-widest">
+                                    {question.type === QuestionType.MULTIPLE_CHOICE ? "Trắc nghiệm" : question.type === QuestionType.FILL_IN_BLANK ? "Điền từ" : "Sắp xếp"}
+                                </span>
+                                <button onClick={() => setShowHint(!showHint)} className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-xl border border-amber-200">💡 Gợi ý</button>
+                             </div>
+                             <span className="text-sm font-black text-slate-200">ID: #{question.id}</span>
+                        </div>
+
+                        {showHint && !isAnswered && <div className="mb-6 p-5 bg-amber-50 border-l-8 border-amber-400 text-lg text-amber-900 rounded-r-3xl italic animate-slide-up shadow-sm">{question.explanation}</div>}
+
+                        <div className="mb-8 flex flex-col items-center gap-6">
+                            {question.imageUrl && <img src={question.imageUrl} className="max-h-72 rounded-3xl shadow-lg border-8 border-slate-50 object-cover w-full sm:w-auto" />}
+                            {question.audioUrl && <AudioPlayer src={question.audioUrl} />}
+                        </div>
+
+                        <h2 className="text-3xl sm:text-5xl font-black text-slate-800 mb-10 leading-tight text-center">{question.questionText}</h2>
+                        
+                        {question.type === QuestionType.MULTIPLE_CHOICE && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                {question.options?.map((opt, idx) => (
+                                    <button key={idx} onClick={() => handleMCSelect(opt)} className={`p-6 rounded-[2rem] text-left border-4 transition-all group flex items-center ${isAnswered ? (opt === question.correctAnswer ? 'bg-emerald-50 border-emerald-500 shadow-emerald-100' : opt === userAnswer ? 'bg-rose-50 border-rose-500 shadow-rose-100' : 'bg-slate-50 opacity-40') : 'bg-white border-slate-50 hover:border-indigo-400 hover:shadow-2xl hover:-translate-y-1'}`}>
+                                        <span className="font-black text-3xl mr-5 text-indigo-600">{String.fromCharCode(65 + idx)}.</span>
+                                        <span className="font-extrabold text-2xl">{opt}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        {question.type === QuestionType.FILL_IN_BLANK && (
+                            <form onSubmit={handleInputSubmit} className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                                <input type="text" value={isAnswered ? userAnswer : inputVal} onChange={(e) => setInputVal(e.target.value)} disabled={isAnswered} className={`w-full sm:w-2/3 p-6 rounded-[2rem] border-4 text-4xl font-black text-center outline-none transition-all ${isAnswered ? (isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-rose-500 bg-rose-50') : 'border-slate-100 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:ring-8 focus:ring-indigo-100'}`} placeholder="..." autoFocus />
+                                {!isAnswered && <Button type="submit" size="lg" className="w-full sm:w-auto">Gửi bài ➔</Button>}
+                            </form>
+                        )}
+
+                        {question.type === QuestionType.REARRANGE && (
+                            <div className="space-y-8">
+                                <div className="flex flex-wrap gap-3 p-6 bg-slate-50 rounded-[2.5rem] border-4 border-dashed border-slate-200 justify-center items-center min-h-[120px]">
+                                    {question.rearrangeParts?.map((part, idx) => (
+                                        <button key={idx} onClick={() => handlePartClick(part)} disabled={isAnswered || selectedParts.includes(part)} className={`px-6 py-3 rounded-2xl bg-white border-2 border-slate-100 font-black text-2xl shadow-sm transition-all transform ${selectedParts.includes(part) ? 'opacity-0 scale-0' : 'hover:border-indigo-400 hover:scale-110 active:scale-95'}`}>{part}</button>
+                                    ))}
+                                </div>
+                                <div className={`min-h-[100px] p-6 rounded-[2.5rem] border-4 flex flex-wrap gap-3 items-center justify-center transition-all ${isAnswered ? (isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-rose-500 bg-rose-50') : 'border-indigo-200 bg-white shadow-xl shadow-indigo-50'}`}>
+                                    {selectedParts.length === 0 && !isAnswered && <div className="text-slate-300 font-bold italic text-xl">Bấm các từ để xếp câu...</div>}
+                                    {selectedParts.map((part, idx) => <button key={idx} onClick={() => handlePartClick(part)} className="bg-indigo-600 text-white px-5 py-3 rounded-2xl font-black text-2xl animate-fade-in shadow-lg">{part}</button>)}
+                                </div>
+                                {!isAnswered && <div className="flex justify-center"><Button onClick={handleRearrangeSubmit} disabled={selectedParts.length === 0} size="lg" className="px-12">Xác nhận ➔</Button></div>}
+                            </div>
+                        )}
+
+                        {isAnswered && (
+                            <div className={`mt-10 p-8 rounded-[2rem] border-l-[12px] shadow-2xl animate-slide-up ${isCorrect ? 'bg-emerald-50 border-emerald-500' : 'bg-rose-50 border-rose-500'}`}>
+                                <div className="flex items-start gap-6">
+                                    <div className={`w-16 h-16 rounded-full flex items-center justify-center shrink-0 text-white text-3xl font-black shadow-lg ${isCorrect ? 'bg-emerald-500' : 'bg-rose-500'}`}>{isCorrect ? '✓' : '✕'}</div>
+                                    <div className="flex-1">
+                                        <h3 className={`font-black text-3xl mb-1 ${isCorrect ? 'text-emerald-800' : 'text-rose-800'}`}>{isCorrect ? 'TUYỆT VỜI!' : 'THỬ LẠI XEM'}</h3>
+                                        {!isCorrect && <p className="mb-4 text-2xl font-black text-slate-800">Đáp án chuẩn: <span className="text-emerald-600 underline">{question.correctAnswer}</span></p>}
+                                        <p className="text-slate-600 text-xl font-bold italic leading-relaxed pt-2 border-t border-white/50">{question.explanation}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [gameState, setGameState] = useState(GameState.START);
+            const [userName, setUserName] = useState('');
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [userAnswers, setUserAnswers] = useState([]);
+            const [showGrid, setShowGrid] = useState(false);
+
+            if (gameState === GameState.START) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center bg-indigo-600 p-4">
+                        <div className="bg-white rounded-[3rem] shadow-2xl p-10 max-w-md w-full text-center animate-slide-up">
+                            <h1 className="text-4xl font-black text-slate-800 mb-2 tracking-tight">IOE K4</h1>
+                            <h2 className="text-2xl font-bold text-indigo-500 mb-10 tracking-widest uppercase">Đề Số 08</h2>
+                            <form onSubmit={(e) => { e.preventDefault(); if (userName.trim()) setGameState(GameState.PLAYING); }} className="space-y-6">
+                                <div className="text-left space-y-2">
+                                    <label className="text-xs font-black text-slate-400 uppercase ml-2 tracking-wider">Tên của con:</label>
+                                    <input type="text" value={userName} onChange={(e) => setUserName(e.target.value)} placeholder="VD: Bảo Trân..." className="w-full px-6 py-4 rounded-3xl border-4 border-slate-50 focus:border-indigo-500 focus:ring-[12px] focus:ring-indigo-50 outline-none transition-all text-xl font-bold" required />
+                                </div>
+                                <Button type="submit" className="w-full shadow-2xl" size="lg">Vào Phòng Thi ➔</Button>
+                            </form>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === GameState.FINISHED) {
+                const correctCount = userAnswers.filter(a => a.isCorrect).length;
+                const score = correctCount * 10;
+                const percent = Math.round((correctCount / QUIZ_DATA.length) * 100);
+                return (
+                    <div className="min-h-screen flex items-center justify-center bg-indigo-600 p-4">
+                        <div className="bg-white rounded-[4rem] shadow-2xl p-12 max-w-2xl w-full text-center animate-slide-up">
+                            <h2 className="text-5xl font-black text-slate-800 mb-2">HOÀN THÀNH!</h2>
+                            <p className="text-2xl font-bold text-slate-400 mb-10">{userName}</p>
+                            
+                            <div className="flex justify-center mb-10">
+                                <div className="w-48 h-48 rounded-full border-[16px] border-slate-100 flex flex-col items-center justify-center relative">
+                                    <svg className="absolute inset-0 w-full h-full transform -rotate-90">
+                                        <circle cx="96" cy="96" r="80" fill="none" stroke="#6366f1" strokeWidth="16" strokeDasharray="502" strokeDashoffset={502 - (502 * percent) / 100} className="transition-all duration-1000 ease-out" />
+                                    </svg>
+                                    <span className="text-6xl font-black text-indigo-600 leading-none">{score}</span>
+                                    <span className="text-sm font-black uppercase text-indigo-300 mt-2">Điểm số</span>
+                                </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-2 gap-6 mb-10">
+                                <div className="bg-emerald-50 p-6 rounded-3xl border-2 border-emerald-100"><div className="text-4xl font-black text-emerald-600">{correctCount}</div><div className="text-xs font-black uppercase text-emerald-400">Câu Đúng</div></div>
+                                <div className="bg-rose-50 p-6 rounded-3xl border-2 border-rose-100"><div className="text-4xl font-black text-rose-600">{QUIZ_DATA.length - correctCount}</div><div className="text-xs font-black uppercase text-rose-400">Câu Sai</div></div>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <Button onClick={() => window.location.reload()} size="lg" className="flex-1 shadow-indigo-100">Thi Lại ➔</Button>
+                                <Button onClick={() => setGameState(GameState.START)} size="lg" variant="outline" className="flex-1 border-4">Thoát</Button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            const currentQ = QUIZ_DATA[currentIndex];
+            const currentAns = userAnswers.find(a => a.questionId === currentQ.id);
+
+            const handleAnswer = (res) => {
+                const norm = (s) => s.replace(/[.,!?;:'"]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+                const isCorrect = norm(res) === norm(currentQ.correctAnswer);
+                setUserAnswers(prev => [...prev.filter(a => a.questionId !== currentQ.id), { questionId: currentQ.id, userResponse: res, isCorrect }]);
+            };
+
+            const handleFinish = () => { if(window.confirm("Con muốn nộp bài ngay bây giờ?")) setGameState(GameState.FINISHED); };
+
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col items-center pt-3 px-3 pb-32">
+                    {/* Compact Header */}
+                    <div className="w-full max-w-5xl bg-white p-3 rounded-3xl shadow-sm border-2 border-slate-100 mb-3 flex flex-wrap justify-between items-center gap-3">
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white text-3xl shadow-lg">🎓</div>
+                            <div>
+                                <span className="text-[10px] font-black text-slate-300 uppercase block tracking-widest leading-none">Học sinh</span>
+                                <span className="font-black text-slate-800 text-xl leading-none">{userName}</span>
+                            </div>
+                        </div>
+                        
+                        <div className="flex gap-3 items-center">
+                            <div className="px-4 py-2 bg-emerald-50 rounded-2xl border-2 border-emerald-100 text-center flex flex-col items-center justify-center">
+                                <span className="text-[10px] font-black text-emerald-400 uppercase leading-none mb-1">Score</span>
+                                <span className="font-black text-emerald-600 text-2xl leading-none">{(userAnswers.filter(a => a.isCorrect).length) * 10}</span>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={() => setShowGrid(true)} className="px-4 py-3 bg-indigo-50 hover:bg-indigo-100 rounded-2xl text-xs font-black text-indigo-600 border-2 border-indigo-100 transition-all flex items-center gap-2">🗺️ <span className="hidden sm:inline">BẢN ĐỒ</span></button>
+                                <button onClick={handleFinish} className="px-4 py-3 bg-rose-50 hover:bg-rose-100 rounded-2xl text-xs font-black text-rose-600 border-2 border-rose-100 transition-all flex items-center gap-2">🚩 <span className="hidden sm:inline">NỘP BÀI</span></button>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col items-end border-l border-slate-100 pl-4">
+                            <span className="text-[10px] font-black text-slate-300 uppercase block tracking-widest leading-none mb-1">Tiến độ</span>
+                            <div className="font-black text-indigo-600 text-2xl leading-none">{currentIndex + 1}<span className="text-slate-200">/{QUIZ_DATA.length}</span></div>
+                        </div>
+                    </div>
+
+                    <div className="w-full max-w-5xl bg-slate-200 rounded-full h-2 mb-4 overflow-hidden shadow-inner border border-white">
+                        <div className="bg-indigo-600 h-full transition-all duration-500 shadow-md" style={{ width: `${((currentIndex + 1) / QUIZ_DATA.length) * 100}%` }}></div>
+                    </div>
+                    
+                    <QuestionCard question={currentQ} onAnswer={handleAnswer} isAnswered={!!currentAns} userAnswer={currentAns?.userResponse} />
+                    
+                    {/* Bottom Nav Bar */}
+                    <div className="fixed bottom-0 left-0 right-0 p-4 bg-white/95 backdrop-blur-xl border-t-2 border-slate-100 shadow-[0_-15px_40px_rgba(0,0,0,0.05)] z-40">
+                        <div className="w-full max-w-4xl mx-auto flex justify-between items-center gap-6">
+                            <Button onClick={() => setCurrentIndex(c => Math.max(0, c - 1))} variant="outline" disabled={currentIndex === 0} className="w-32 py-4">← Trước</Button>
+                            <div className="flex-1 flex justify-center">
+                                {currentAns ? (
+                                    currentIndex < QUIZ_DATA.length - 1 ? (
+                                        <Button onClick={() => setCurrentIndex(c => c + 1)} className="w-full max-w-sm py-4 shadow-2xl animate-bounce-short">Tiếp theo ➔</Button>
+                                    ) : (
+                                        <Button onClick={handleFinish} variant="secondary" className="w-full max-w-sm py-4">Kết thúc 🏆</Button>
+                                    )
+                                ) : <div className="text-slate-200 font-black italic animate-pulse text-2xl">Vui lòng điền đáp án...</div>}
+                            </div>
+                            <Button onClick={() => setCurrentIndex(c => Math.min(QUIZ_DATA.length - 1, c + 1))} variant="outline" disabled={currentIndex === QUIZ_DATA.length - 1} className="w-32 py-4">Sau →</Button>
+                        </div>
+                    </div>
+
+                    {/* Question List Modal */}
+                    {showGrid && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+                            <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden animate-slide-up">
+                                <div className="p-8 bg-indigo-600 text-white flex justify-between items-center shadow-lg">
+                                    <div><h2 className="text-3xl font-black">DANH SÁCH CÂU HỎI</h2><p className="font-bold text-indigo-100 mt-1">Học sinh đã làm {userAnswers.length}/{QUIZ_DATA.length} câu</p></div>
+                                    <button onClick={() => setShowGrid(false)} className="w-14 h-14 flex items-center justify-center bg-white/20 hover:bg-white/40 rounded-full text-3xl font-black">✕</button>
+                                </div>
+                                <div className="p-10 overflow-y-auto grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-4 custom-scrollbar bg-slate-50 flex-1">
+                                    {QUIZ_DATA.map((q, i) => {
+                                        const ans = userAnswers.find(a => a.questionId === q.id);
+                                        return <button key={q.id} onClick={() => { setCurrentIndex(i); setShowGrid(false); }} className={`h-14 rounded-2xl font-black text-xl transition-all transform hover:scale-110 active:scale-95 border-4 ${i === currentIndex ? 'border-indigo-600 bg-white text-indigo-600 scale-110 shadow-xl' : !ans ? 'bg-white border-slate-100 text-slate-300' : ans.isCorrect ? 'bg-emerald-500 border-emerald-600 text-white shadow-lg shadow-emerald-100' : 'bg-rose-500 border-rose-600 text-white shadow-lg shadow-rose-100'}`}>{i + 1}</button>
+                                    })}
+                                </div>
+                                <div className="p-6 bg-white border-t-2 border-slate-100 flex gap-6 justify-center text-xs font-black uppercase text-slate-400">
+                                    <div className="flex items-center gap-2"><div className="w-4 h-4 bg-emerald-500 rounded-full"></div> Đúng</div>
+                                    <div className="flex items-center gap-2"><div className="w-4 h-4 bg-rose-500 rounded-full"></div> Sai</div>
+                                    <div className="flex items-center gap-2"><div className="w-4 h-4 border-2 border-indigo-600 rounded-full"></div> Hiện tại</div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
